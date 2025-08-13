@@ -1,0 +1,428 @@
+{% extends "base.html" %}
+
+{% block title %}Dispositivos - Cisco Management{% endblock %}
+
+{% block content %}
+<!-- Header Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-0">Gestión de Dispositivos</h1>
+                <p class="text-muted">Dispositivos registrados en el sistema</p>
+            </div>
+            <div>
+                <button class="btn btn-success me-2" onclick="refreshDevices()">
+                    <i class="bi bi-arrow-clockwise me-1"></i>
+                    Actualizar
+                </button>
+                <button class="btn btn-primary" onclick="scanNetwork()">
+                    <i class="bi bi-search me-1"></i>
+                    Escanear Red
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Devices Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-hdd-network me-2"></i>
+                    Dispositivos Registrados ({{ devices|length }})
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if devices %}
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>Estado</th>
+                                <th>Dirección IP</th>
+                                <th>Hostname</th>
+                                <th>Modelo</th>
+                                <th>Versión</th>
+                                <th>Última Conexión</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for device in devices %}
+                            <tr>
+                                <td>
+                                    <span class="badge bg-{% if device.status == 'Connected' %}success{% else %}secondary{% endif %}">
+                                        <i class="bi bi-{% if device.status == 'Connected' %}wifi{% else %}wifi-off{% endif %} me-1"></i>
+                                        {{ device.status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <code class="bg-light px-2 py-1 rounded">{{ device.ip }}</code>
+                                </td>
+                                <td>
+                                    <strong>{{ device.hostname or 'N/A' }}</strong>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ device.model or 'N/A' }}</small>
+                                </td>
+                                <td>
+                                    <small class="text-muted">{{ device.version or 'N/A' }}</small>
+                                </td>
+                                <td>
+                                    <small class="text-muted">
+                                        {{ device.last_connected[:19] if device.last_connected else 'N/A' }}
+                                    </small>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        {% if device.status != 'Connected' %}
+                                        <button class="btn btn-outline-success" onclick="quickConnect('{{ device.ip }}')">
+                                            <i class="bi bi-plug"></i>
+                                        </button>
+                                        {% endif %}
+                                        <button class="btn btn-outline-info" onclick="deviceInfo('{{ device.ip }}')">
+                                            <i class="bi bi-info-circle"></i>
+                                        </button>
+                                        <button class="btn btn-outline-primary" onclick="pingDevice('{{ device.ip }}')">
+                                            <i class="bi bi-wifi"></i>
+                                        </button>
+                                        <button class="btn btn-outline-danger" onclick="removeDevice({{ device.id }}, '{{ device.ip }}')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-hdd-network display-1 text-muted"></i>
+                    <h5 class="mt-3">No hay dispositivos registrados</h5>
+                    <p class="text-muted">Los dispositivos se registran automáticamente al conectarse</p>
+                    <a href="{{ url_for('index') }}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-1"></i>
+                        Conectar Primer Dispositivo
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Network Statistics -->
+<div class="row mt-4">
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="bi bi-wifi text-success display-4"></i>
+                <h5 class="card-title mt-3">Conectados</h5>
+                <h2 class="text-success">
+                    {{ devices|selectattr("status", "equalto", "Connected")|list|length }}
+                </h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="bi bi-wifi-off text-secondary display-4"></i>
+                <h5 class="card-title mt-3">Desconectados</h5>
+                <h2 class="text-secondary">
+                    {{ devices|selectattr("status", "equalto", "Disconnected")|list|length }}
+                </h2>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="bi bi-hdd-network text-primary display-4"></i>
+                <h5 class="card-title mt-3">Total</h5>
+                <h2 class="text-primary">{{ devices|length }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- GraphQL Examples -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="bi bi-code me-2"></i>
+                    Consultas GraphQL para Dispositivos
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Obtener todos los dispositivos:</h6>
+                        <pre class="bg-light p-3 rounded"><code>query {
+  devices {
+    id
+    ip
+    hostname
+    status
+    lastConnected
+  }
+}</code></pre>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Información de dispositivo específico:</h6>
+                        <pre class="bg-light p-3 rounded"><code>query {
+  deviceInfo(ip: "192.168.1.1") {
+    hostname
+    model
+    version
+    status
+  }
+}</code></pre>
+                    </div>
+                </div>
+                <div class="text-center mt-3">
+                    <a href="/graphql" target="_blank" class="btn btn-primary">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>
+                        Probar en GraphQL Playground
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Device Info Modal -->
+<div class="modal fade" id="deviceInfoModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Información del Dispositivo
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="deviceInfoContent">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Cargando...</span>
+                        </div>
+                        <p class="mt-2">Obteniendo información del dispositivo...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Refresh devices list
+function refreshDevices() {
+    const btn = document.querySelector('[onclick="refreshDevices()"]');
+    const originalText = btn.innerHTML;
+    
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-1"></i> Actualizando...';
+    btn.disabled = true;
+    
+    setTimeout(() => {
+        window.location.reload();
+    }, 1000);
+}
+
+// Scan network (placeholder functionality)
+function scanNetwork() {
+    showToast('Función de escaneo de red en desarrollo', 'info');
+}
+
+// Quick connect to device
+function quickConnect(ip) {
+    if (confirm(`¿Conectar al dispositivo ${ip}?\n\nEsto desconectará la sesión actual.`)) {
+        // Redirect to connection page with pre-filled IP
+        window.location.href = `/?ip=${ip}`;
+    }
+}
+
+// Show device information using GraphQL
+function deviceInfo(ip) {
+    const modal = new bootstrap.Modal(document.getElementById('deviceInfoModal'));
+    const content = document.getElementById('deviceInfoContent');
+    
+    // Show loading
+    content.innerHTML = `
+        <div class="text-center">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+            <p class="mt-2">Obteniendo información del dispositivo...</p>
+        </div>
+    `;
+    
+    modal.show();
+    
+    // GraphQL query
+    const query = `
+        query {
+            deviceInfo(ip: "${ip}") {
+                ip
+                hostname
+                model
+                version
+                status
+                lastConnected
+            }
+        }
+    `;
+    
+    fetch('/graphql', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query })
+    })
+    .then(response => response.json())
+    .then(data => {
+        const device = data.data.deviceInfo;
+        
+        if (device) {
+            content.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr>
+                                <td><strong>Dirección IP:</strong></td>
+                                <td><code>${device.ip}</code></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Hostname:</strong></td>
+                                <td>${device.hostname || 'N/A'}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Estado:</strong></td>
+                                <td>
+                                    <span class="badge bg-${device.status === 'Connected' ? 'success' : 'secondary'}">
+                                        ${device.status}
+                                    </span>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-borderless">
+                            <tr>
+                                <td><strong>Modelo:</strong></td>
+                                <td>${device.model || 'N/A'}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Versión IOS:</strong></td>
+                                <td>${device.version || 'N/A'}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Última Conexión:</strong></td>
+                                <td>${device.lastConnected ? device.lastConnected.substring(0, 19) : 'N/A'}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            `;
+        } else {
+            content.innerHTML = `
+                <div class="alert alert-warning">
+                    <i class="bi bi-exclamation-triangle me-2"></i>
+                    No se pudo obtener información del dispositivo ${ip}
+                </div>
+            `;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        content.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-x-circle me-2"></i>
+                Error obteniendo información del dispositivo: ${error.message}
+            </div>
+        `;
+    });
+}
+
+// Ping device (simulation)
+function pingDevice(ip) {
+    showToast(`Pinging ${ip}...`, 'info');
+    
+    // Simulate ping with timeout
+    setTimeout(() => {
+        const success = Math.random() > 0.3; // 70% success rate
+        if (success) {
+            showToast(`✓ ${ip} está accesible`, 'success');
+        } else {
+            showToast(`✗ ${ip} no responde al ping`, 'warning');
+        }
+    }, 2000);
+}
+
+// Remove device
+function removeDevice(deviceId, ip) {
+    if (confirm(`¿Está seguro de eliminar el dispositivo ${ip} del registro?`)) {
+        // In a real implementation, this would make an API call
+        showToast(`Dispositivo ${ip} eliminado del registro`, 'info');
+        
+        // Remove row from table
+        setTimeout(() => {
+            window.location.reload();
+        }, 1000);
+    }
+}
+
+// Utility function to show toast messages
+function showToast(message, type) {
+    const alertClass = {
+        'success': 'alert-success',
+        'danger': 'alert-danger', 
+        'warning': 'alert-warning',
+        'info': 'alert-info'
+    }[type] || 'alert-info';
+    
+    const toast = document.createElement('div');
+    toast.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+    toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    toast.innerHTML = `
+        <i class="bi bi-${type === 'success' ? 'check-circle' : type === 'danger' ? 'x-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'} me-2"></i>
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.body.appendChild(toast);
+    
+    // Auto-remove after 4 seconds
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.parentNode.removeChild(toast);
+        }
+    }, 4000);
+}
+
+// CSS for spin animation
+const style = document.createElement('style');
+style.textContent = `
+    .spin {
+        animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

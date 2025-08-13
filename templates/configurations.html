@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+
+{% block title %}Configuración - Cisco Management{% endblock %}
+
+{% block content %}
+<!-- Header Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-0">Configuración del Dispositivo</h1>
+                <p class="text-muted">Ver y gestionar configuración de {{ device_ip }}</p>
+            </div>
+            <div>
+                <a href="{{ url_for('backup') }}" class="btn btn-success me-2">
+                    <i class="bi bi-download me-1"></i>
+                    Backup
+                </a>
+                <button class="btn btn-primary" onclick="refreshConfig()">
+                    <i class="bi bi-arrow-clockwise me-1"></i>
+                    Actualizar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Configuration Display -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-file-earmark-code me-2"></i>
+                    Configuración Running
+                </h5>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-secondary" onclick="copyConfig()">
+                        <i class="bi bi-clipboard me-1"></i>
+                        Copiar
+                    </button>
+                    <button class="btn btn-outline-info" onclick="searchInConfig()">
+                        <i class="bi bi-search me-1"></i>
+                        Buscar
+                    </button>
+                    <button class="btn btn-outline-primary" onclick="toggleLineNumbers()">
+                        <i class="bi bi-list-ol me-1"></i>
+                        Números
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div id="configContainer" style="position: relative; height: 600px;">
+                    <pre id="configContent" class="h-100 p-3 m-0 bg-dark text-light overflow-auto" style="font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.4;">{{ config }}</pre>
+                    
+                    <!-- Search overlay -->
+                    <div id="searchOverlay" class="position-absolute top-0 end-0 p-2" style="display: none;">
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control" id="searchInput" placeholder="Buscar...">
+                            <button class="btn btn-outline-secondary" onclick="findNext()">
+                                <i class="bi bi-arrow-down"></i>
+                            </button>
+                            <button class="btn btn-outline-secondary" onclick="closeSearch()">
+                                <i class="bi bi-x"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted" id="searchResults"></small>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-light">
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <small class="text-muted">
+                            <i class="bi bi-file-earmark me-1"></i>
+                            <span id="lineCount">{{ config.count('\n') + 1 if config else 0 }}</span> líneas
+                        </small>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">
+                            <i class="bi bi-type me-1"></i>
+                            <span id="charCount">{{ config|length if config else 0 }}</span> caracteres
+                        </small>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">
+                            <i class="bi bi-clock me-1"></i>
+                            Actualizado: {{ now().strftime('%H:%M:%S') }}
+                        </small>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted">
+                            <i class="bi bi-hdd me-1"></i>
+                            Running Config
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Commands Section -->
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="bi bi-terminal me-2"></i>
+                    Comandos Rápidos
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary btn-sm" onclick="executeCommand('show ip interface brief')">
+                        <i class="bi bi-list me-1"></i>
+                        Show IP Interface Brief
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" onclick="executeCommand('show vlan brief')">
+                        <i class="bi bi-diagram-3 me-1"></i>
+                        Show VLAN Brief
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" onclick="executeCommand('show version')">
+                        <i class="bi bi-info-circle me-1"></i>
+                        Show Version
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" onclick="executeCommand('show running-config')">
+                        <i class="bi bi-file-earmark-code me-1"></i>
+                        Show Running-Config
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="bi bi-code me-2"></i>
+                    Comando Personalizado
+                </h6>
+            </div>
+            <div class="card-body">
+                <form onsubmit="executeCustomCommand(event)">
+                    <div class="input-group mb-3">
+                        <input type="text" class="form-control" id="customCommand" placeholder="show ..." required>
+                        <button class="btn btn-primary" type="submit">
+                            <i class="bi bi-play me-1"></i>
+                            Ejecutar
+                        </button>
+                    </div>
+                </form>
+                <div id="commandResult" class="mt-3" style="display: none;">
+                    <pre class="bg-light p-2 rounded" style="max-height: 200px; overflow-y: auto; font-size: 11px;"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- GraphQL Example -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="bi bi-code-square me-2"></i>
+                    Ejemplo GraphQL - Ejecutar Comando
+                </h6>
+            </div>
+            <div class="card-body">
+                <pre class="bg-light p-3 rounded"><code>mutation {
+  executeCommand(command: "show ip interface brief") {
+    success
+    message
+    data
+  }
+}</code></pre>
+                <div class="text-center mt-3">
+                    <a href="/graphql" target="_blank" class="btn btn-primary">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>
+                        Probar en GraphQL Playground
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let searchIndex = -1;
+let searchResults = [];
+let showLineNumbers = false;
+
+// Refresh configuration
+function refreshConfig() {
+    const btn = document.querySelector('[onclick="refreshConfig()"]');
+    const originalText = btn.innerHTML;
+    
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise spin me-1"></i> Actualizando...';
+    btn.disabled = true;
+    
+    setTimeout(() => {
+        window.location.reload();
+    }, 1000);
+}
+
+// Copy configuration to clipboard
+function copyConfig() {
+    const configText = document.getElementById('configContent').textContent;
+    
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(configText).then(() => {
+            showToast('Configuración copiada al portapapeles', 'success');
+        });
+    } else {
+        // Fallback for older browsers
+        const textArea = document.createElement('textarea');
+        textArea.value = configText;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        showToast('Configuración copiada', 'success');
+    }
+}
+
+// Search functionality
+function searchInConfig() {
+    const overlay = document.getElementById('searchOverlay');
+    const input = document.getElementById('searchInput');
+    
+    overlay.style.display = 'block';
+    input.focus();
+}
+
+function closeSearch() {
+    document.getElementById('searchOverlay').style.display = 'none';
+    clearHighlights();
+}
+
+function findNext() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const configContent = document.getElementById('configContent');
+    const text = configContent.textContent.toLowerCase();
+    
+    if (!searchTerm) return;
+    
+    if (searchResults.length === 0) {
+        // First search
+        let index = 0;
+        while ((index = text.indexOf(searchTerm, index)) !== -1) {
+            searchResults.push(index);
+            index++;
+        }
+        searchIndex = -1;
+    }
+    
+    if (searchResults.length > 0) {
+        searchIndex = (searchIndex + 1) % searchResults.length;
+        highlightResult(searchResults[searchIndex], searchTerm.length);
+        document.getElementById('searchResults').textContent = 
+            `${searchIndex + 1} de ${searchResults.length}`;
+    } else {
+        document.getElementById('searchResults').textContent = 'No encontrado';
+    }
+}
+
+function highlightResult(position, length) {
+    const configContent = document.getElementById('configContent');
+    const text = configContent.textContent;
+    
+    // Clear previous highlights
+    clearHighlights();
+    
+    // Create highlighted version
+    const before = text.substring(0, position);
+    const match = text.substring(position, position + length);
+    const after = text.substring(position + length);
+    
+    configContent.innerHTML = 
+        escapeHtml(before) + 
+        '<mark class="bg-warning text-dark">' + escapeHtml(match) + '</mark>' + 
+        escapeHtml(after);
+    
+    // Scroll to highlight
+    const mark = configContent.querySelector('mark');
+    if (mark) {
+        mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}
+
+function clearHighlights() {
+    const configContent = document.getElementById('configContent');
+    if (configContent.querySelector('mark')) {
+        configContent.textContent = configContent.textContent;
+    }
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Toggle line numbers
+function toggleLineNumbers() {
+    showLineNumbers = !showLineNumbers;
+    const configContent = document.getElementById('configContent');
+    
+    if (showLineNumbers) {
+        addLineNumbers();
+        showToast('Números de línea activados', 'info');
+    } else {
+        removeLineNumbers();
+        showToast('Números de línea desactivados', 'info');
+    }
+}
+
+function addLineNumbers() {
+    const configContent = document.getElementById('configContent');
+    const lines = configContent.textContent.split('\n');
+    const numberedLines = lines.map((line, index) => {
+        const lineNum = String(index + 1).padStart(4, ' ');
+        return `<span class="text-muted">${lineNum}:</span> ${escapeHtml(line)}`;
+    });
+    
+    configContent.innerHTML = numberedLines.join('\n');
+}
+
+function removeLineNumbers() {
+    const configContent = document.getElementById('configContent');
+    // Restore original content without line numbers
+    window.location.reload(); // Simple approach for now
+}
+
+// Execute command
+function executeCommand(command) {
+    const mutation = `
+        mutation {
+            executeCommand(command: "${command}") {
+                success
+                message
+                data
+            }
+        }
+    `;
+    
+    showToast('Ejecutando comando...', 'info');
+    
+    fetch('/graphql', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query: mutation })
+    })
+    .then(response => response.json())
+    .then(data => {
+        const result = data.data.executeCommand;
+        
+        if (result.success) {
+            showCommandResult(result.data);
+            showToast('Comando ejecutado exitosamente', 'success');
+        } else {
+            showToast('Error ejecutando comando: ' + result.message, 'danger');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Error de conexión', 'danger');
+    });
+}
+
+// Execute custom command
+function executeCustomCommand(event) {
+    event.preventDefault();
+    const command = document.getElementById('customCommand').value;
+    
+    if (command.trim()) {
+        executeCommand(command);
+        document.getElementById('customCommand').value = '';
+    }
+}
+
+// Show command result
+function showCommandResult(result) {
+    const resultDiv = document.getElementById('commandResult');
+    const pre = resultDiv.querySelector('pre');
+    
+    pre.textContent = result;
+    resultDiv.style.display = 'block';
+    
+    // Scroll to result
+    resultDiv.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Utility function to show toast messages
+function showToast(message, type) {
+    // Simple alert for now - could implement proper Bootstrap toast
+    const alertClass = {
+        'success': 'alert-success',
+        'danger': 'alert-danger', 
+        'warning': 'alert-warning',
+        'info': 'alert-info'
+    }[type] || 'alert-info';
+    
+    const toast = document.createElement('div');
+    toast.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+    toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    toast.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    document.body.appendChild(toast);
+    
+    // Auto-remove after 3 seconds
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.parentNode.removeChild(toast);
+        }
+    }, 3000);
+}
+
+// Search on Enter key
+document.getElementById('searchInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+        findNext();
+    }
+});
+
+// Reset search when input changes
+document.getElementById('searchInput').addEventListener('input', function() {
+    searchResults = [];
+    searchIndex = -1;
+    document.getElementById('searchResults').textContent = '';
+    clearHighlights();
+});
+
+// CSS for spin animation
+const style = document.createElement('style');
+style.textContent = `
+    .spin {
+        animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

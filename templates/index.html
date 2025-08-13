@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Conexión Telnet - Cisco Management{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6 col-md-8">
+        <div class="card shadow-lg border-0">
+            <div class="card-header bg-primary text-white text-center py-4">
+                <h2 class="card-title mb-0">
+                    <i class="bi bi-router-fill me-2"></i>
+                    Conexión Telnet
+                </h2>
+                <p class="mb-0 opacity-75">Conectar a dispositivo Cisco</p>
+            </div>
+            
+            <div class="card-body p-4">
+                <form method="POST" action="{{ url_for('connect') }}" class="needs-validation" novalidate>
+                    <div class="mb-3">
+                        <label for="ip" class="form-label">
+                            <i class="bi bi-hdd-network me-1"></i>
+                            Dirección IP
+                        </label>
+                        <input type="text" 
+                               class="form-control form-control-lg" 
+                               id="ip" 
+                               name="ip" 
+                               placeholder="192.168.1.1"
+                               pattern="^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$"
+                               required>
+                        <div class="invalid-feedback">
+                            Ingrese una dirección IP válida
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="username" class="form-label">
+                            <i class="bi bi-person me-1"></i>
+                            Usuario
+                        </label>
+                        <input type="text" 
+                               class="form-control form-control-lg" 
+                               id="username" 
+                               name="username" 
+                               placeholder="admin"
+                               required>
+                        <div class="invalid-feedback">
+                            El usuario es obligatorio
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="password" class="form-label">
+                            <i class="bi bi-lock me-1"></i>
+                            Contraseña
+                        </label>
+                        <div class="input-group">
+                            <input type="password" 
+                                   class="form-control form-control-lg" 
+                                   id="password" 
+                                   name="password" 
+                                   placeholder="********"
+                                   required>
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePassword()">
+                                <i class="bi bi-eye" id="passwordIcon"></i>
+                            </button>
+                        </div>
+                        <div class="invalid-feedback">
+                            La contraseña es obligatoria
+                        </div>
+                        <small class="form-text text-muted">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Secret fijo: "cisco123"
+                        </small>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi bi-plug me-2"></i>
+                            Conectar
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="card-footer bg-light text-center py-3">
+                <small class="text-muted">
+                    <i class="bi bi-shield-lock me-1"></i>
+                    Conexión segura via Telnet
+                </small>
+            </div>
+        </div>
+        
+        <!-- Connection Tips -->
+        <div class="card mt-4 border-info">
+            <div class="card-header bg-info text-white">
+                <h6 class="mb-0">
+                    <i class="bi bi-lightbulb me-1"></i>
+                    Consejos de Conexión
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <ul class="list-unstyled mb-0">
+                            <li><i class="bi bi-check-circle text-success me-1"></i> Verificar IP accesible</li>
+                            <li><i class="bi bi-check-circle text-success me-1"></i> Telnet habilitado en el dispositivo</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <ul class="list-unstyled mb-0">
+                            <li><i class="bi bi-check-circle text-success me-1"></i> Credenciales correctas</li>
+                            <li><i class="bi bi-check-circle text-success me-1"></i> Acceso de administrador</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Validación de formularios Bootstrap
+(function() {
+    'use strict';
+    window.addEventListener('load', function() {
+        var forms = document.getElementsByClassName('needs-validation');
+        var validation = Array.prototype.filter.call(forms, function(form) {
+            form.addEventListener('submit', function(event) {
+                if (form.checkValidity() === false) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            }, false);
+        });
+    }, false);
+})();
+
+// Toggle password visibility
+function togglePassword() {
+    const passwordField = document.getElementById('password');
+    const passwordIcon = document.getElementById('passwordIcon');
+    
+    if (passwordField.type === 'password') {
+        passwordField.type = 'text';
+        passwordIcon.className = 'bi bi-eye-slash';
+    } else {
+        passwordField.type = 'password';
+        passwordIcon.className = 'bi bi-eye';
+    }
+}
+
+// Auto-fill común para testing (remover en producción)
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.location.hostname === 'localhost') {
+        document.getElementById('ip').value = '192.168.1.1';
+        document.getElementById('username').value = 'admin';
+        // No auto-llenar password por seguridad
+    }
+});
+</script>
+{% endblock %}
